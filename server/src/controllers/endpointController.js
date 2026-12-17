@@ -39,6 +39,18 @@ export async function telemetry(req, res) {
 export async function publicStatus(_req, res) {
   const endpoints = await Endpoint.find().select("name url status uptimePercentage lastChecked").lean();
   const incidents = await Incident.find().sort({ startedAt: -1 }).limit(20).lean();
+  const since = new Date(Date.now() - 30 * 86400000);
+  const logs = await PingLog.find({ checkedAt: { $gte: since } }).sort({ checkedAt: 1 }).lean();
+  const uptimeHistory = Object.fromEntries(endpoints.map(endpoint => {
+    const daily = Array.from({ length: 30 }, (_, index) => {
+      const start = new Date(Date.now() - (29 - index) * 86400000);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start.getTime() + 86400000);
+      const dayLogs = logs.filter(log => String(log.endpointId) === String(endpoint._id) && log.checkedAt >= start && log.checkedAt < end);
+      return dayLogs.length ? Math.round(dayLogs.filter(log => log.isUp).length / dayLogs.length * 100) : null;
+    });
+    return [String(endpoint._id), daily];
+  }));
   const down = endpoints.filter(e => e.status === "DOWN").length;
-  res.json({ overall: down ? "DISRUPTION" : endpoints.some(e => e.status !== "UP") ? "DEGRADED" : "OPERATIONAL", endpoints, incidents });
+  res.json({ overall: down ? "DISRUPTION" : endpoints.some(e => e.status !== "UP") ? "DEGRADED" : "OPERATIONAL", endpoints, incidents, uptimeHistory });
 }
