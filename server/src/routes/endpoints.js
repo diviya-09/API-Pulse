@@ -1,0 +1,11 @@
+import { Router } from "express";
+import { requireAuth } from "../middleware/auth.js";
+import { listEndpoints, createEndpoint, deleteEndpoint, pingEndpoint, telemetry } from "../controllers/endpointController.js";
+const router = Router();
+router.use(requireAuth);
+router.get("/", listEndpoints);
+router.post("/", createEndpoint);
+router.delete("/:id", deleteEndpoint);
+router.post("/:id/ping", pingEndpoint);
+router.get("/:id/telemetry", telemetry);
+export default router;
